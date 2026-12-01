@@ -1,0 +1,18 @@
+# Startet den kompletten Sensor-Stack. Alle Repos liegen nebeneinander:
+#   Sensor/
+#   ├── data/             ← persistente Daten (Unterordner pro Service, automatisch angelegt)
+#   ├── Sensor-Root/      ← dieses Repo (EMQX + Gesamt-Compose)
+#   ├── Sensor-Server/
+#   ├── Sensor-Client/
+#   └── Sensor-Frontend/
+#
+#   docker compose up -d --build     → alles
+#   docker compose up -d emqx        → nur Broker (zum Einzelstart eines Repos)
+#
+# Nach außen offen: Frontend (4200) und EMQX-Dashboard (18083).
+# Jedes Repo nutzt seine eigene .env – hier gibt es nur die EMQX-Einstellungen.
+
+include:
+  - ../Sensor-Server/compose.yml
+  - ../Sensor-Client/compose.yml
+  - ../Sensor-Frontend/compose.yml
