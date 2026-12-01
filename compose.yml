@@ -44,3 +44,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+# Gemeinsames Netz: auch einzeln gestartete Repos finden "emqx", "server", …
+networks:
+  default:
+    name: sensor
