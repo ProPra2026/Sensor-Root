@@ -1,0 +1,51 @@
+# Startet den kompletten Sensor-Stack. Alle Repos liegen nebeneinander:
+#   Sensor/
+#   ├── data/             ← persistente Daten (Unterordner pro Service, automatisch angelegt)
+#   ├── Sensor-Root/      ← dieses Repo (EMQX + Gesamt-Compose)
+#   ├── Sensor-Server/
+#   ├── Sensor-Client/
+#   └── Sensor-Frontend/
+#
+#   docker compose up -d --build     → alles
+#   docker compose up -d emqx        → nur Broker (zum Einzelstart eines Repos)
+#
+# Nach außen offen: Frontend (4200) und EMQX-Dashboard (18083).
+# Jedes Repo nutzt seine eigene .env – hier gibt es nur die EMQX-Einstellungen.
+
+include:
+  - ../Sensor-Server/compose.yml
+  - ../Sensor-Client/compose.yml
+  - ../Sensor-Frontend/compose.yml
+
+services:
+  emqx:
+    # 5.8.x ist die letzte Open-Source-Linie (Apache-2.0)
+    image: emqx/emqx:5.8.9
+    container_name: sensor-emqx
+    user: root
+    restart: unless-stopped
+    environment:
+      # Geräte (Client) nutzen den Default-Listener 1883. Wie bei moneo bekommen ihre Topics
+      # das Präfix public/{tenantId}/{clientId}/. "$$" escaped "$" für Compose.
+      EMQX_LISTENERS__TCP__DEFAULT__MOUNTPOINT: "public/propra/$${clientid}/"
+      # Zweiter Listener ohne Mountpoint für den Server (abonniert public/+/+/v1/#)
+      EMQX_LISTENERS__TCP__INTERNAL__BIND: "0.0.0.0:1884"
+      # Retained Messages (Topologie, Status) überleben Broker-Neustarts
+      EMQX_RETAINER__BACKEND__STORAGE_TYPE: disc
+      # Dashboard-Login "admin" / dieses Passwort (gilt nur beim ersten Start mit leerem Datenordner)
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DASHBOARD_PASSWORD:-sensor_server}
+    ports:
+      - "18083:18083"
+    volumes:
+      - ../data/emqx/data:/opt/emqx/data
+      - ../data/emqx/log:/opt/emqx/log
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+# Gemeinsames Netz: auch einzeln gestartete Repos finden "emqx", "server", …
+networks:
+  default:
+    name: sensor
